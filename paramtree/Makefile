@@ -13,7 +13,7 @@
 #
 # Set BOOST_ROOT to use a different Boost installation.
 # BACKEND=rapidjson needs odin-data's cpp/common directory. By default it is found at
-# ../../cpp/common (sandbox inside an odin-data checkout); otherwise set ODIN_COMMON, e.g.
+# ../../odin-data/cpp/common (this repo checked out next to odin-data); otherwise set ODIN_COMMON, e.g.
 #   make test-all ODIN_COMMON=/path/to/odin-data/cpp/common
 
 BACKEND  ?= boostjson
@@ -23,7 +23,7 @@ WARN     := -Wall -Wextra -Wpedantic
 OPT      ?= -O2 -g
 comma    := ,
 
-ODIN_COMMON ?= ../../cpp/common
+ODIN_COMMON ?= ../../odin-data/cpp/common
 
 ifeq ($(BACKEND),boostjson)
   BACKEND_CPPFLAGS := -DPARAMTREE_BACKEND_BOOSTJSON

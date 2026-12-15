@@ -4,7 +4,7 @@ This note looks at three candidates to replace the vendored RapidJSON in odin-da
 nlohmann::json and simdjson. It covers:
 
 - what each library is like to use
-- how fast the `IpcMessage` prototypes in `sandbox/` are compared with the current RapidJSON code
+- how fast the `IpcMessage` prototypes in this repository are compared with the current RapidJSON code
 - what supporting Ubuntu 22.04 would involve
 - a refactoring design that keeps the chosen library out of odin-data's public API, with a
   working prototype
@@ -128,7 +128,7 @@ simdjson was therefore not prototyped or benchmarked.
 
 ### Method
 
-The benchmark is in `sandbox/bench/`:
+The benchmark is in `bench/`:
 
 - **Implementations.** One source file (`bench_IpcMessage.cpp`) is compiled three times: against
   the current RapidJSON `IpcMessage` (`cpp/common`), against the nlohmann 3.12.0 prototype
@@ -433,7 +433,7 @@ renamed `odin_boost` copy would never appear in a public header.
 
 ### Prototype
 
-The prototype is in `sandbox/paramtree/`. It contains `ParamTree`, its JSON codec, `IpcMessage`,
+The prototype is in `paramtree/`. It contains `ParamTree`, its JSON codec, `IpcMessage`,
 `ParamContainer`, and hand-written timestamp formatting and parsing. It was first written over
 Boost.JSON alone. It was later split into shared code and two backends, Boost.JSON and RapidJSON;
 see [A second backend](#a-second-backend-rapidjson-for-ubuntu-2204). The results in this section
@@ -831,14 +831,14 @@ Links to odin-data source in this note point to commit
 [`a9535d7e`](https://github.com/odin-detector/odin-data/tree/a9535d7e6bd2dd34bb93377004836d7d5ae6ac33)
 on `master`, against which the line numbers were checked.
 
-The commands below run from the directory holding this note (the `sandbox`). Most of it needs
-only Boost and builds anywhere. Two parts need an odin-data checkout, for its `cpp/common`
-directory: the RapidJSON `ParamTree` backend, and the benchmark, whose baseline is odin-data's
-own `IpcMessage`. They find it at `../../cpp/common` when the sandbox sits inside odin-data. If
-it is somewhere else, set `ODIN_COMMON`:
+The commands below run from the top of this repository. Most of it needs only Boost and builds
+anywhere. Two parts need an odin-data checkout, for its `cpp/common` directory: the RapidJSON
+`ParamTree` backend, and the benchmark, whose baseline is odin-data's own `IpcMessage`. By
+default they expect odin-data to be checked out next to this repository (`../odin-data`). If it
+is somewhere else, set `ODIN_COMMON`:
 
 ```sh
-export ODIN_COMMON=/path/to/odin-data/cpp/common   # only if not inside an odin-data checkout
+export ODIN_COMMON=/path/to/odin-data/cpp/common   # only if odin-data is not at ../odin-data
 
 make -C ipcmessage_nlohmann test        # fetches the nlohmann header the first time
 make -C ipcmessage_boostjson test

@@ -13,8 +13,8 @@
 # The nlohmann prototype's header must already be present (run `make` in ../ipcmessage_nlohmann).
 #
 # The RapidJSON baseline is odin-data's own IpcMessage, built from an odin-data checkout's
-# cpp/common directory. By default it is found at ../../cpp/common (sandbox inside an odin-data
-# checkout); otherwise set ODIN_COMMON, e.g.
+# cpp/common directory. By default it is found at ../../odin-data/cpp/common (this repo checked
+# out next to odin-data); otherwise set ODIN_COMMON, e.g.
 #   make run ODIN_COMMON=/path/to/odin-data/cpp/common
 
 CXX      ?= g++
@@ -23,7 +23,7 @@ CXXFLAGS := -std=c++17 -Wall -Wextra $(OPT)
 CPU      ?= 2
 BENCH_ARGS ?=
 
-ODIN_COMMON ?= ../../cpp/common
+ODIN_COMMON ?= ../../odin-data/cpp/common
 ifeq ($(wildcard $(ODIN_COMMON)/src/IpcMessage.cpp),)
   $(error The RapidJSON baseline needs odin-data's IpcMessage, not found under ODIN_COMMON=$(ODIN_COMMON). Set ODIN_COMMON=/path/to/odin-data/cpp/common)
 endif
