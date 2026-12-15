@@ -7,12 +7,15 @@
 #   make sanitize   build and run with AddressSanitizer + UBSan
 #   make clean      remove build artefacts
 #   make distclean  also remove the downloaded nlohmann/json header
+#
+# Uses Boost headers only (date_time, and Boost.Test in its header-only form). Set BOOST_ROOT to
+# use a different Boost installation.
 
 CXX      ?= g++
 CXXSTD   := -std=c++17
 WARN     := -Wall -Wextra -Wpedantic
 OPT      ?= -O2 -g
-CPPFLAGS += -I. -Ithird_party
+CPPFLAGS += -I. -Ithird_party $(if $(BOOST_ROOT),-I$(BOOST_ROOT)/include)
 CXXFLAGS += $(CXXSTD) $(WARN) $(OPT)
 
 NLOHMANN_VERSION := 3.12.0
@@ -46,7 +49,13 @@ $(BUILD):
 $(NLOHMANN_HDR):
 	mkdir -p $(dir $@)
 	curl -fsSL -o $@.tmp $(NLOHMANN_URL)
-	echo "$(NLOHMANN_SHA256)  $@.tmp" | sha256sum -c --quiet
+	@# Portable checksum: GNU coreutils sha256sum (Linux), or shasum (macOS, which also has a BSD
+	@# sha256sum but one that cannot read a checksum list from stdin)
+	@actual=$$( { sha256sum $@.tmp 2>/dev/null || shasum -a 256 $@.tmp; } | cut -d' ' -f1 ); \
+	if [ "$$actual" != "$(NLOHMANN_SHA256)" ]; then \
+	    echo "SHA-256 mismatch for $(NLOHMANN_URL): got $$actual, expected $(NLOHMANN_SHA256)" >&2; \
+	    rm -f $@.tmp; exit 1; \
+	fi
 	mv $@.tmp $@
 
 sanitize:

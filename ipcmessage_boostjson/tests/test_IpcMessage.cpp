@@ -564,7 +564,7 @@ BOOST_AUTO_TEST_CASE(NonObjectInputs)
     BOOST_CHECK_THROW(IpcMessage("[1, 2, 3]"), IpcMessageException);
     BOOST_CHECK_THROW(IpcMessage(""), IpcMessageException);
     BOOST_CHECK_THROW(IpcMessage(static_cast<const char*>(nullptr)), IpcMessageException);
-    BOOST_CHECK_THROW(IpcMessage(bj::array()), IpcMessageException);
+    BOOST_CHECK_THROW(IpcMessage{bj::array()}, IpcMessageException);
     BOOST_CHECK_THROW(IpcMessage(json(5)), IpcMessageException);
 }
 

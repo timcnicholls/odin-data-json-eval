@@ -4,7 +4,8 @@
 # bench_IpcMessage.cpp is built against each implementation.
 #
 #   make                 build build/bench_{rapidjson,nlohmann,boostjson,paramtree_bj,paramtree_rj}
-#   make run             run them all (pinned to CPU $(CPU)) and print a combined comparison table
+#   make run             run them all (pinned to CPU $(CPU) where taskset is available, i.e. Linux;
+#                        unpinned elsewhere, e.g. macOS) and print a combined comparison table
 #   make run CPU=5 BENCH_ARGS='--time-ms 100 --repeats 5'
 #   make run OPT='-O3 -march=native'   (run `make clean` first when changing OPT)
 #   make compile-stats   time the compilation of each IpcMessage.cpp and report object sizes
@@ -16,17 +17,27 @@
 # cpp/common directory. By default it is found at ../../odin-data/cpp/common (this repo checked
 # out next to odin-data); otherwise set ODIN_COMMON, e.g.
 #   make run ODIN_COMMON=/path/to/odin-data/cpp/common
+#
+# Set BOOST_ROOT to use a different Boost installation. Its headers are used by every
+# implementation (all include Boost headers); its libraries by those linking Boost.JSON.
+
+comma    := ,
+BOOST_CPPFLAGS := $(if $(BOOST_ROOT),-I$(BOOST_ROOT)/include)
+BOOST_LDFLAGS  := $(if $(BOOST_ROOT),-L$(BOOST_ROOT)/lib -Wl$(comma)-rpath$(comma)$(BOOST_ROOT)/lib)
 
 CXX      ?= g++
 OPT      ?= -O2 -DNDEBUG
-CXXFLAGS := -std=c++17 -Wall -Wextra $(OPT)
+CXXFLAGS := -std=c++17 -Wall -Wextra $(BOOST_CPPFLAGS) $(OPT)
 CPU      ?= 2
+# CPU pinning needs taskset (Linux); without it (e.g. macOS) the benchmarks run unpinned
+PIN      := $(if $(shell command -v taskset 2>/dev/null),taskset -c $(CPU))
 BENCH_ARGS ?=
 
 ODIN_COMMON ?= ../../odin-data/cpp/common
 ifeq ($(wildcard $(ODIN_COMMON)/src/IpcMessage.cpp),)
   $(error The RapidJSON baseline needs odin-data's IpcMessage, not found under ODIN_COMMON=$(ODIN_COMMON). Set ODIN_COMMON=/path/to/odin-data/cpp/common)
 endif
+
 NLOHMANN    := ../ipcmessage_nlohmann
 BOOSTJSON   := ../ipcmessage_boostjson
 PARAMTREE   := ../paramtree
@@ -41,12 +52,12 @@ nlohmann_INC   := -I$(NLOHMANN) -I$(NLOHMANN)/third_party
 nlohmann_LIBS  :=
 boostjson_SRC  := $(BOOSTJSON)/IpcMessage.cpp
 boostjson_INC  := -I$(BOOSTJSON)
-boostjson_LIBS := -lboost_json
+boostjson_LIBS := $(BOOST_LDFLAGS) -lboost_json
 # ParamTree: the shared sources plus one backend directory
 PARAMTREE_SHARED  := ParamTreeCommon ParamTreeJson Timestamp ParamContainer
 paramtree_bj_SRC  := $(PARAMTREE)/IpcMessage.cpp
 paramtree_bj_INC  := -I$(PARAMTREE) -DPARAMTREE_BACKEND_BOOSTJSON
-paramtree_bj_LIBS := -lboost_json
+paramtree_bj_LIBS := $(BOOST_LDFLAGS) -lboost_json
 paramtree_rj_SRC  := $(PARAMTREE)/IpcMessage.cpp
 paramtree_rj_INC  := -I$(PARAMTREE) -DPARAMTREE_BACKEND_RAPIDJSON -isystem $(ODIN_COMMON)/include
 paramtree_rj_LIBS :=
@@ -95,8 +106,8 @@ $(FIXTURES): $(BUILD)/bench_rapidjson
 run: $(BINS) $(FIXTURES)
 	@rm -f $(RESULTS)
 	@for i in $(IMPLS); do \
-	    echo "Running bench_$$i on CPU $(CPU) ..." >&2; \
-	    taskset -c $(CPU) ./$(BUILD)/bench_$$i --csv --input $(FIXTURES) $(BENCH_ARGS) >> $(RESULTS) || exit 1; \
+	    echo "Running bench_$$i $(if $(PIN),on CPU $(CPU),unpinned (no taskset)) ..." >&2; \
+	    $(PIN) ./$(BUILD)/bench_$$i --csv --input $(FIXTURES) $(BENCH_ARGS) >> $(RESULTS) || exit 1; \
 	done
 	@echo
 	@echo "Median ns per operation (lower is better); ratio relative to rapidjson in brackets"
@@ -118,8 +129,11 @@ run: $(BINS) $(FIXTURES)
 	@echo "Raw results: $(RESULTS)"
 
 compile-stats:
-	@printf "%-10s %12s %12s\n" impl "compile (s)" "text bytes"
-	@for i in $(IMPLS); do \
+	@mkdir -p $(BUILD)
+	@printf "%-13s %12s %12s\n" impl "compile (s)" "text bytes"
+	@# Portable wall-clock timer: perl rather than GNU date's %N (unsupported by BSD/macOS date)
+	@now() { perl -MTime::HiRes=time -e 'printf "%.6f", time'; }; \
+	for i in $(IMPLS); do \
 	    case $$i in \
 	      rapidjson) src="$(rapidjson_SRC)"; inc="$(rapidjson_INC)";; \
 	      nlohmann)  src="$(nlohmann_SRC)";  inc="$(nlohmann_INC)";; \
@@ -127,12 +141,12 @@ compile-stats:
 	      paramtree_bj) src="$(paramtree_bj_SRC)"; inc="$(paramtree_bj_INC)";; \
 	      paramtree_rj) src="$(paramtree_rj_SRC)"; inc="$(paramtree_rj_INC)";; \
 	    esac; \
-	    tmp=$$(mktemp --suffix=.o); \
-	    start=$$(date +%s.%N); \
+	    tmp=$(BUILD)/compile-stats-$$i.o; \
+	    start=$$(now); \
 	    $(CXX) $$inc $(CXXFLAGS) -c -o $$tmp $$src || exit 1; \
-	    end=$$(date +%s.%N); \
+	    end=$$(now); \
 	    text=$$(size $$tmp | awk 'NR==2 {print $$1}'); \
-	    printf "%-10s %12.2f %12d\n" $$i $$(echo "$$end - $$start" | bc) $$text; \
+	    printf "%-13s %12.2f %12d\n" $$i $$(echo "$$end - $$start" | bc) $$text; \
 	    rm -f $$tmp; \
 	done
 
